@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TanjAI — แทนใจ</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@200;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --orange: #FF6B2B;
+    --orange-glow: #FF6B2B44;
+    --dark: #0A0A0A;
+    --darker: #060606;
+    --surface: #111111;
+    --text: #F0EDE8;
+    --muted: #555555;
+    --bar-count: 40;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'Kanit', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Background grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* Ambient glow */
+  body::after {
+    content: '';
+    position: fixed;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, var(--orange-glow) 0%, transparent 70%);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 0;
+    transition: opacity 0.5s;
+    opacity: 0;
+  }
+
+  body.listening::after { opacity: 1; }
+  body.speaking::after { opacity: 0.6; }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 48px;
+    padding: 40px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--orange);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .title {
+    font-size: 52px;
+    font-weight: 200;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+
+  .title span {
+    font-weight: 600;
+    color: var(--orange);
+  }
+
+  .subtitle {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-top: 8px;
+  }
+
+  /* Waveform */
+  .waveform-container {
+    width: 360px;
+    height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .bar {
+    width: 4px;
+    background: var(--orange);
+    border-radius: 2px;
+    height: 4px;
+    transition: height 0.1s ease;
+    opacity: 0.3;
+  }
+
+  body.listening .bar {
+    opacity: 1;
+    animation: wave var(--dur, 0.8s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  body.speaking .bar {
+    opacity: 0.8;
+    animation: wave-speak var(--dur, 0.6s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+
+  @keyframes wave {
+    0%   { height: 4px; }
+    100% { height: var(--max-h, 60px); }
+  }
+
+  @keyframes wave-speak {
+    0%   { height: 4px; }
+    100% { height: var(--max-h, 40px); }
+  }
+
+  /* Mic Button */
+  .mic-btn {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    border: 2px solid var(--orange);
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    position: relative;
+    outline: none;
+  }
+
+  .mic-btn::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 1px solid var(--orange-glow);
+    transition: all 0.3s;
+  }
+
+  .mic-btn:hover { background: var(--orange-glow); transform: scale(1.05); }
+  .mic-btn:hover::before { inset: -14px; }
+
+  body.listening .mic-btn {
+    background: var(--orange);
+    box-shadow: 0 0 40px var(--orange-glow);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 30px var(--orange-glow); }
+    50%       { box-shadow: 0 0 60px var(--orange); }
+  }
+
+  .mic-icon {
+    width: 28px;
+    height: 28px;
+    fill: var(--orange);
+    transition: fill 0.3s;
+  }
+
+  body.listening .mic-icon { fill: var(--dark); }
+
+  /* Status */
+  .status {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    height: 20px;
+    transition: color 0.3s;
+  }
+
+  body.listening .status { color: var(--orange); }
+  body.speaking  .status { color: #aaa; }
+
+  /* Transcript */
+  .transcript-box {
+    width: 420px;
+    max-width: 90vw;
+    background: var(--surface);
+    border: 1px solid #1e1e1e;
+    border-radius: 2px;
+    padding: 20px 24px;
+    min-height: 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .transcript-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .transcript-text {
+    font-size: 15px;
+    font-weight: 200;
+    line-height: 1.6;
+    color: var(--text);
+    min-height: 24px;
+  }
+
+  .transcript-text.user-text { color: #aaa; }
+  .transcript-text.agent-text { color: var(--text); }
+
+  /* Tangerine badge */
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    border: 1px solid #1e1e1e;
+    padding: 6px 14px;
+    border-radius: 1px;
+  }
+
+  .badge span { color: var(--orange); }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="logo">Tangerine Company</div>
+    <h1 class="title">Tanj<span>AI</span></h1>
+    <div class="subtitle">Google Workspace Sales · แทนใจ</div>
+  </div>
+
+  <div class="waveform-container" id="waveform"></div>
+
+  <button class="mic-btn" id="micBtn" title="Hold to speak">
+    <svg class="mic-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 1a4 4 0 0 1 4 4v7a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm6 11a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.93V22h2v-2.07A8 8 0 0 0 20 12h-2z"/>
+    </svg>
+  </button>
+
+  <div class="status" id="status">Click to speak</div>
+
+  <div class="transcript-box">
+    <div class="transcript-label">Conversation</div>
+    <div class="transcript-text" id="userText" style="color:#666;">—</div>
+    <div class="transcript-text agent-text" id="agentText">สวัสดีครับ! ผม TanjAI พร้อมช่วยเรื่อง Google Workspace ครับ</div>
+  </div>
+
+  <div class="badge">Powered by <span>OpenAI Agents SDK</span></div>
+
+</div>
+
+<script>
+  // ── Build waveform bars ──
+  const waveform = document.getElementById('waveform');
+  const BAR_COUNT = 40;
+  for (let i = 0; i < BAR_COUNT; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const maxH = Math.round(10 + Math.random() * 70);
+    const dur  = (0.4 + Math.random() * 0.8).toFixed(2);
+    const delay = (Math.random() * 0.4).toFixed(2);
+    bar.style.cssText = `--max-h:${maxH}px; --dur:${dur}s; --delay:${delay}s`;
+    waveform.appendChild(bar);
+  }
+
+  // ── State ──
+  const body    = document.body;
+  const micBtn  = document.getElementById('micBtn');
+  const status  = document.getElementById('status');
+  const userTxt = document.getElementById('userText');
+  const agentTxt= document.getElementById('agentText');
+
+  let mediaRecorder, audioChunks = [], recording = false;
+
+  // ── Set state helper ──
+  function setState(s) {
+    body.classList.remove('listening', 'speaking');
+    if (s) body.classList.add(s);
+    const labels = { listening: 'Listening…', speaking: 'TanjAI speaking…', '': 'Click to speak' };
+    status.textContent = labels[s] ?? 'Click to speak';
+  }
+
+  // ── Record ──
+  micBtn.addEventListener('click', async () => {
+    if (recording) return;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+      recording = true;
+      setState('listening');
+      userTxt.textContent = '…';
+      agentTxt.textContent = '';
+
+      mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        recording = false;
+        await sendAudio();
+      };
+
+      mediaRecorder.start();
+
+      // Auto-stop after 6 seconds
+      setTimeout(() => { if (mediaRecorder.state === 'recording') mediaRecorder.stop(); }, 6000);
+
+    } catch (err) {
+      console.error(err);
+      setState('');
+      status.textContent = 'Microphone access denied';
+    }
+  });
+
+  // ── Send to backend ──
+  async function sendAudio() {
+    setState('');
+    status.textContent = 'Processing…';
+
+    const blob = new Blob(audioChunks, { type: 'audio/webm' });
+    const form = new FormData();
+    form.append('audio', blob, 'input.webm');
+
+    try {
+      const res  = await fetch('/voice', { method: 'POST', body: form });
+      const data = await res.json();
+
+      userTxt.textContent  = data.transcription || '—';
+      agentTxt.textContent = data.response      || '—';
+
+      if (data.audio_url) {
+        setState('speaking');
+        const audio = new Audio(data.audio_url);
+        audio.onended = () => setState('');
+        audio.play();
+      } else {
+        setState('');
+      }
+
+    } catch (err) {
+      console.error(err);
+      setState('');
+      status.textContent = 'Error — try again';
+    }
+  }
+</script>
+</body>
+</html>

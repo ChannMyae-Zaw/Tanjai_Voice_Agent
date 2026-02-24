@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+python-multipart
+soundfile
+scipy
+numpy
+openai-agents[voice]
